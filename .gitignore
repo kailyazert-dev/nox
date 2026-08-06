@@ -1,0 +1,23 @@
+# Dossiers de compilation .NET — régénérés à chaque build, jamais à commiter.
+# (Le build Android écrit hors du dépôt, dans C:\Android\Build — voir Directory.Build.props.)
+bin/
+obj/
+
+# Résultats de publication
+publish/
+*.publishsettings
+
+# Fichiers utilisateur Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# Journaux MSBuild
+*.binlog
+msbuild.log
+
+# OneDrive / Windows
+Thumbs.db
+desktop.ini

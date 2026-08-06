@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Nox.Views.UserSettingsView">
+    <VerticalStackLayout Padding="20" Spacing="20">
+
+        <VerticalStackLayout Spacing="6">
+            <Label Text="Nom affiché" FontAttributes="Bold" />
+            <Entry x:Name="DisplayNameEntry" Placeholder="Ton nom" />
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Spacing="6">
+            <Label Text="Personnalité de Nox" FontAttributes="Bold" />
+            <Picker x:Name="TonePicker" />
+        </VerticalStackLayout>
+
+        <Button Text="Enregistrer" Clicked="OnSaveClicked" />
+
+    </VerticalStackLayout>
+</ContentView>

@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- Le projet est dans un dossier synchronisé OneDrive, ce qui verrouille les fichiers
+       de compilation Android en pleine synchronisation. On sort ces dossiers de OneDrive
+       uniquement pour la cible Android (les autres cibles ne sont pas concernées).
+       Doit être ici (Directory.Build.props) et non dans le .csproj : cette propriété doit
+       être définie avant l'import de Microsoft.Common.props pour être prise en compte
+       correctement (voir avertissement MSB3539). -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <BaseIntermediateOutputPath>C:\Android\Build\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>C:\Android\Build\bin\</BaseOutputPath>
+
+    <!-- Comme le build Android n'écrit plus dans obj\ / bin\ locaux, ces dossiers ne sont
+         plus exclus automatiquement des globs de fichiers (Compile, MauiXaml, etc.).
+         On les exclut explicitement via DefaultItemExcludes pour que les fichiers générés
+         des autres plateformes (Windows, iOS, MacCatalyst) qui traînent dans l'obj\ local
+         ne soient pas ramassés par la compilation Android. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildProjectDirectory)\obj\**;$(MSBuildProjectDirectory)\bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+</Project>

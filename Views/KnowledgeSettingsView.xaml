@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:Nox.Models"
+             xmlns:views="clr-namespace:Nox.Views"
+             x:Class="Nox.Views.KnowledgeSettingsView">
+
+    <!-- Une seule cellule contenant deux panneaux dont un seul est visible : la liste, ou
+         le contenu d'un document. Un échange sur place plutôt qu'un DisplayAlert (non
+         défilable, donc inutilisable pour plusieurs milliers de caractères) et plutôt
+         qu'une page (les réglages sont volontairement un overlay in-app, voir CLAUDE.md). -->
+    <Grid Padding="20">
+
+        <!-- Grid en deux lignes plutôt qu'un ScrollView englobant tout : l'en-tête et le
+             bouton d'ajout restent visibles en permanence, et seule la liste défile.
+             Avec un ScrollView global, le bouton disparaîtrait dès qu'on descend. -->
+        <Grid x:Name="DocumentListPanel" RowDefinitions="Auto,*" RowSpacing="12">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="6">
+            <Label Text="Base de connaissances" FontAttributes="Bold" />
+            <Label Text="Ajoute des fichiers .txt ou .md, ou rédige un document directement : Nox pourra les consulter pendant vos discussions. Touche un document pour lire son contenu."
+                   FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+
+            <!-- Les deux façons de remplir la base, côte à côte plutôt qu'empilées : la
+                 liste occupe tout le reste de la popup, et chaque bouton pleine largeur
+                 lui prendrait une ligne de plus.
+                 FontSize 12 pour la même raison que la barre d'onglets de MainPage — à
+                 largeur naturelle, ces deux libellés déborderaient des 440 px. -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button x:Name="ImportDocumentButton" Grid.Column="0"
+                        Text="Télécharger un document"
+                        FontSize="12" Padding="4,0"
+                        Clicked="OnImportDocumentClicked" />
+
+                <Button x:Name="ComposeDocumentButton" Grid.Column="1"
+                        Text="Rédiger un document"
+                        FontSize="12" Padding="4,0"
+                        Clicked="OnComposeDocumentClicked" />
+            </Grid>
+
+            <Label x:Name="DocumentCountLabel" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+        </VerticalStackLayout>
+
+        <!-- CollectionView et non BindableLayout : elle gère son propre défilement et ne
+             construit que les lignes visibles (virtualisation), ce qui reste fluide même
+             avec des centaines de documents. Row="*" lui donne la hauteur qu'il lui
+             manquerait dans un StackLayout.
+             SelectionMode="Single" et non un TapGestureRecognizer sur la ligne : c'est le
+             mécanisme natif de la CollectionView, il ne se dispute pas le clic avec le
+             bouton de suppression, et il n'exige pas de fond opaque pour être cliquable. -->
+        <CollectionView x:Name="DocumentsView" Grid.Row="1"
+                        SelectionMode="Single"
+                        SelectionChanged="OnDocumentSelected">
+
+            <CollectionView.EmptyView>
+                <Label Text="Aucun document pour le moment."
+                       FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:KnowledgeDocument">
+                    <Grid Padding="0,6" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Grid.Column="0" VerticalOptions="Center">
+                            <!-- TailTruncation : un nom de fichier long ne doit pas
+                                 déformer la ligne ni pousser le bouton hors du cadre. -->
+                            <Label Text="{Binding Title}"
+                                   FontSize="13" FontAttributes="Bold"
+                                   LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Summary}"
+                                   FontSize="11" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                        </VerticalStackLayout>
+
+                        <Button Grid.Column="1"
+                                Text="🗑"
+                                WidthRequest="40" Padding="0"
+                                BackgroundColor="Transparent" TextColor="IndianRed"
+                                CommandParameter="{Binding .}"
+                                Clicked="OnDeleteDocumentClicked" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        </Grid>
+
+        <!-- Vue détail : même découpage Auto,* que la liste, pour que l'en-tête (titre et
+             boutons) reste fixe et que seul le contenu du document défile.
+             Elle a elle-même deux sous-modes, lecture et édition : un rendu Markdown et un
+             champ de saisie ne peuvent pas être le même contrôle, donc chaque zone existe
+             en double et c'est ShowEditMode() qui bascule les IsVisible. -->
+        <Grid x:Name="DocumentDetailPanel" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
+
+            <VerticalStackLayout Grid.Row="0" Spacing="6">
+
+                <!-- Deux boutons visibles au maximum : la popup ne fait que 440 px, quatre
+                     boutons côte à côte déborderaient. Le retour est d'ailleurs masqué en
+                     édition à dessein — sortir doit passer par Enregistrer ou Annuler,
+                     sinon on abandonne ses modifications sans s'en rendre compte. -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Button x:Name="BackToListButton" Grid.Column="0"
+                            Text="← Liste"
+                            HorizontalOptions="Start"
+                            FontSize="12" Padding="8,0"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                            Clicked="OnCloseDocumentClicked" />
+
+                    <Button x:Name="CancelEditButton" Grid.Column="0"
+                            Text="Annuler" IsVisible="False"
+                            HorizontalOptions="Start"
+                            FontSize="12" Padding="8,0"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}"
+                            Clicked="OnCancelEditClicked" />
+
+                    <Button x:Name="EditDocumentButton" Grid.Column="1"
+                            Text="✏ Modifier"
+                            FontSize="12" Padding="10,0"
+                            Clicked="OnEditDocumentClicked" />
+
+                    <Button x:Name="SaveDocumentButton" Grid.Column="1"
+                            Text="💾 Enregistrer" IsVisible="False"
+                            FontSize="12" Padding="10,0"
+                            Clicked="OnSaveDocumentClicked" />
+                </Grid>
+
+                <Label x:Name="DetailTitleLabel"
+                       FontSize="13" FontAttributes="Bold"
+                       LineBreakMode="TailTruncation" />
+
+                <Entry x:Name="DetailTitleEntry"
+                       IsVisible="False"
+                       Placeholder="Titre du document"
+                       FontSize="13" />
+
+                <Label x:Name="DetailSummaryLabel"
+                       FontSize="11"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+            </VerticalStackLayout>
+
+            <!-- Lecture : le Markdown est interprété. TextColor doit être fourni ici, la
+                 valeur par défaut de MarkdownView étant le blanc (elle est pensée pour la
+                 bulle du modèle) — sur le fond clair de la popup, ce serait invisible. -->
+            <ScrollView x:Name="DetailReadScroll" Grid.Row="1">
+                <views:MarkdownView x:Name="DetailContentMarkdown"
+                                    TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+            </ScrollView>
+
+            <!-- Édition : le Markdown BRUT, c'est-à-dire exactement ce qui est stocké et
+                 découpé en extraits. C'est ce texte-là qu'il faut pouvoir corriger, pas
+                 son rendu. L'Editor gère son propre défilement, d'où l'absence de
+                 ScrollView autour (deux défilements imbriqués se disputeraient la molette). -->
+            <Editor x:Name="DetailContentEditor" Grid.Row="1"
+                    IsVisible="False"
+                    FontSize="12"
+                    AutoSize="Disabled" />
+
+        </Grid>
+
+    </Grid>
+</ContentView>

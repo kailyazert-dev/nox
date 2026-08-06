@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:Nox.Models"
+             xmlns:views="clr-namespace:Nox.Views"
+             x:Class="Nox.MainPage"
+             Shell.NavBarIsVisible="False"
+             Title="Nox">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+
+            <!-- Couleurs de la bulle du modèle. Elle est TRANSPARENTE : son texte repose donc sur le
+                 fond de page, blanc en thème Clair et presque noir en thème Sombre (voir le style
+                 Page dans Resources/Styles/Styles.xaml). Chacune de ces couleurs doit donc exister en
+                 deux versions, utilisées via AppThemeBinding — une teinte unique serait illisible dans
+                 l'un des deux thèmes. Ne pas écrire ces couleurs en dur dans le gabarit.
+                 La bulle utilisateur n'est pas concernée : son fond bleu ne change pas avec le thème,
+                 son texte reste blanc (ChatMessage.TextColor). -->
+            <Color x:Key="ModelTextLight">#111113</Color>
+            <Color x:Key="ModelTextDark">#FFFFFF</Color>
+            <!-- Texte secondaire : mention des outils, ligne d'état pendant l'attente -->
+            <Color x:Key="ModelMutedLight">#5A5A5F</Color>
+            <Color x:Key="ModelMutedDark">#B4B4BA</Color>
+            <!-- Filet séparant la réponse de la mention des outils -->
+            <Color x:Key="ModelRuleLight">#33000000</Color>
+            <Color x:Key="ModelRuleDark">#40FFFFFF</Color>
+
+            <!-- Bulle du modèle. Un SEUL gabarit couvre les deux états — attente (spinner) puis
+                 réponse terminée — et l'on bascule de l'un à l'autre avec IsPending / IsNotPending.
+                 Un gabarit séparé pour l'attente obligerait à remplacer la bulle par un autre
+                 ChatMessage (un DataTemplateSelector n'est consulté qu'à l'entrée de l'élément dans
+                 la liste), et ce retrait-réajout produisait un clignotement à la fin de la réponse. -->
+            <DataTemplate x:Key="AssistantMessageTemplate" x:DataType="models:ChatMessage">
+                <Grid Padding="5">
+                    <!-- Pleine largeur : une réponse contient du texte long, du code et des tableaux,
+                         qui ont besoin de place. Fill est nécessaire SUR LES DEUX niveaux — la pile ne
+                         s'étire pas d'elle-même dans sa cellule de Grid, et sans elle le Border n'a
+                         pas de largeur à remplir. -->
+                    <VerticalStackLayout Spacing="2" HorizontalOptions="Fill">
+                        <Border HorizontalOptions="Fill"
+                                BackgroundColor="{Binding BubbleColor}"
+                                StrokeThickness="0"
+                                Padding="12,8">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <!-- Un Border n'accepte qu'un seul enfant : cette pile permet de placer
+                                 la mention des outils juste sous la réponse, dans la même bulle. -->
+                            <VerticalStackLayout Spacing="6">
+                                <!-- État d'attente : spinner + outil en cours. Disparaît dès que la
+                                     réponse est terminée, sans que la bulle change d'identité. -->
+                                <VerticalStackLayout IsVisible="{Binding IsPending}" Spacing="6">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <ActivityIndicator IsRunning="{Binding IsPending}"
+                                                           Color="{AppThemeBinding Light={StaticResource ModelTextLight}, Dark={StaticResource ModelTextDark}}"
+                                                           WidthRequest="18"
+                                                           HeightRequest="18"
+                                                           VerticalOptions="Center" />
+                                        <Label Text="Nox réfléchit…"
+                                               TextColor="{AppThemeBinding Light={StaticResource ModelTextLight}, Dark={StaticResource ModelTextDark}}"
+                                               FontSize="13"
+                                               VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                    <!-- Les outils s'empilent ici (un par ligne) au fil de leur exécution -->
+                                    <Label Text="{Binding StatusText}"
+                                           IsVisible="{Binding HasStatusText}"
+                                           TextColor="{AppThemeBinding Light={StaticResource ModelMutedLight}, Dark={StaticResource ModelMutedDark}}"
+                                           FontSize="12"
+                                           Margin="28,0,0,0" />
+                                </VerticalStackLayout>
+                                <!-- Masqué tant que le flux n'a rien renvoyé : évite un blanc sous
+                                     le spinner pendant les premières secondes. -->
+                                <views:MarkdownView MarkdownText="{Binding Text}"
+                                                    IsVisible="{Binding HasText}"
+                                                    TextColor="{AppThemeBinding Light={StaticResource ModelTextLight}, Dark={StaticResource ModelTextDark}}" />
+                                <!-- Rappel des outils ayant servi à produire cette réponse, séparé du texte
+                                     par un filet. Le trait et le libellé sont regroupés dans une seule pile
+                                     pour que HasToolSteps les masque ensemble : pas de trait orphelin sur un
+                                     message sans outil. Nécessaire car un outil rapide n'est visible qu'un
+                                     instant pendant l'attente : c'est ici qu'on peut réellement le lire. -->
+                                <VerticalStackLayout IsVisible="{Binding HasToolSteps}" Spacing="6">
+                                    <!-- Translucide plutôt qu'opaque : le filet reste discret quel que
+                                         soit le fond exact derrière la bulle transparente. -->
+                                    <BoxView HeightRequest="1"
+                                             Color="{AppThemeBinding Light={StaticResource ModelRuleLight}, Dark={StaticResource ModelRuleDark}}"
+                                             HorizontalOptions="Fill" />
+                                    <Label Text="{Binding ToolSteps}"
+                                           TextColor="{AppThemeBinding Light={StaticResource ModelMutedLight}, Dark={StaticResource ModelMutedDark}}"
+                                           FontSize="11" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                        <!-- Rien à copier tant que la réponse n'est pas terminée -->
+                        <HorizontalStackLayout Spacing="2"
+                                               HorizontalOptions="{Binding Alignment}"
+                                               IsVisible="{Binding IsNotPending}">
+                            <Button Text="📋"
+                                    FontSize="12"
+                                    Padding="0"
+                                    WidthRequest="26"
+                                    HeightRequest="26"
+                                    CornerRadius="13"
+                                    BackgroundColor="Transparent"
+                                    Clicked="OnCopyMessageClicked"
+                                    BindingContext="{Binding}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Grid>
+            </DataTemplate>
+
+            <!-- Bulle de l'utilisateur : Editor sélectionnable + boutons copier/modifier -->
+            <DataTemplate x:Key="UserMessageTemplate" x:DataType="models:ChatMessage">
+                <Grid Padding="5">
+                    <!-- Largeur dictée par le contenu, à l'inverse de la bulle du modèle qui remplit
+                         toute la place : un message court donne une bulle courte. C'est l'absence de
+                         HorizontalOptions="Fill" qui produit cet effet — la pile prend alors la
+                         largeur de son contenu, et Alignment (End ici) la range à droite. -->
+                    <VerticalStackLayout Spacing="2" HorizontalOptions="{Binding Alignment}">
+                        <Border BackgroundColor="{Binding BubbleColor}"
+                                StrokeThickness="0"
+                                Padding="12,8">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <Editor Text="{Binding Text}"
+                                    TextColor="{Binding TextColor}"
+                                    IsReadOnly="True"
+                                    AutoSize="TextChanges"
+                                    BackgroundColor="Transparent" />
+                        </Border>
+                        <HorizontalStackLayout Spacing="2" HorizontalOptions="{Binding Alignment}">
+                            <Button Text="📋"
+                                    FontSize="12"
+                                    Padding="0"
+                                    WidthRequest="26"
+                                    HeightRequest="26"
+                                    CornerRadius="13"
+                                    BackgroundColor="Transparent"
+                                    Clicked="OnCopyMessageClicked"
+                                    BindingContext="{Binding}" />
+                            <Button Text="✏"
+                                    FontSize="12"
+                                    Padding="0"
+                                    WidthRequest="26"
+                                    HeightRequest="26"
+                                    CornerRadius="13"
+                                    BackgroundColor="Transparent"
+                                    Clicked="OnEditMessageClicked"
+                                    BindingContext="{Binding}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Grid>
+            </DataTemplate>
+
+            <views:MessageTemplateSelector x:Key="MessageTemplateSelector"
+                                           UserTemplate="{StaticResource UserMessageTemplate}"
+                                           AssistantTemplate="{StaticResource AssistantMessageTemplate}" />
+
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid>
+
+        <!-- Zone de chat : sa marge gauche s'adapte selon que le panneau est ouvert ou non -->
+        <Grid x:Name="ChatArea" RowDefinitions="Auto,*,Auto" Padding="10" RowSpacing="10">
+
+            <BoxView Grid.Row="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Start" Opacity="0" />
+
+            <CollectionView x:Name="MessagesView"
+                             Grid.Row="1"
+                             VerticalOptions="Fill"
+                             ItemsUpdatingScrollMode="KeepScrollOffset"
+                             ItemTemplate="{StaticResource MessageTemplateSelector}">
+                <!-- Espace vide sous le dernier message, de la hauteur d'un écran (fixée par code
+                     dans MainPage.UpdateChatBottomSpacer). Sans lui, ScrollTo ne peut pas amener la
+                     question de l'utilisateur tout en haut : il ne défile jamais au-delà de la fin
+                     de la liste, et une réponse courte n'offre pas assez de hauteur. -->
+                <CollectionView.Footer>
+                    <BoxView x:Name="ChatBottomSpacer" Color="Transparent" />
+                </CollectionView.Footer>
+            </CollectionView>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Entry x:Name="MessageEntry"
+                       Grid.Column="0"
+                       Placeholder="Écris ton message..."
+                       Completed="OnSendClicked" />
+                <Button x:Name="MicButton"
+                        Grid.Column="1"
+                        Text="🎤"
+                        WidthRequest="48"
+                        Padding="0"
+                        Clicked="OnMicClicked" />
+                <Button x:Name="SendButton"
+                        Grid.Column="2"
+                        Text="Envoyer"
+                        Clicked="OnSendClicked" />
+            </Grid>
+        </Grid>
+
+        <!-- Fond assombri derrière le panneau, uniquement sur mobile -->
+        <Grid x:Name="SidebarScrim" IsVisible="False" BackgroundColor="#66000000">
+            <Grid.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnSidebarScrimTapped" />
+            </Grid.GestureRecognizers>
+        </Grid>
+
+        <!-- Panneau utilisateur : tiroir superposé sur mobile, panneau permanent sur desktop -->
+        <Grid x:Name="SidebarPanel"
+              WidthRequest="260"
+              HorizontalOptions="Start"
+              VerticalOptions="Fill"
+              BackgroundColor="#1E1E20"
+              Padding="15,64,15,15"
+              RowDefinitions="Auto,*,Auto"
+              RowSpacing="10">
+
+            <!-- Le padding haut vaut 64 et non 15 : le bouton ☰ flotte au-dessus de ce
+                 panneau (il est déclaré plus bas dans la même Grid, donc au-dessus dans
+                 l'ordre d'empilement) et occupe les 54 premiers pixels — sa marge de 10
+                 plus ses 44 de hauteur. 64 laisse donc 10 px de respiration en dessous.
+                 Sans ce dégagement, le premier élément du panneau passe SOUS le ☰ : il
+                 reste visible mais devient partiellement incliquable. -->
+            <Button Grid.Row="0"
+                    Text="+ Nouvelle discussion"
+                    Clicked="OnNewConversationClicked" />
+
+            <CollectionView x:Name="ConversationsView"
+                             Grid.Row="1"
+                             SelectionMode="Single"
+                             SelectionChanged="OnConversationSelected">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Conversation">
+                        <Grid Padding="8,10" ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0"
+                                   Text="{Binding Title}"
+                                   TextColor="White"
+                                   VerticalOptions="Center"
+                                   LineBreakMode="TailTruncation" />
+                            <Button Grid.Column="1"
+                                    Text="🗑"
+                                    FontSize="12"
+                                    Padding="6,2"
+                                    BackgroundColor="Transparent"
+                                    Clicked="OnDeleteConversationClicked"
+                                    BindingContext="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Button Grid.Row="2"
+                    Text="⚙ Paramètres"
+                    Clicked="OnOpenSettingsClicked" />
+        </Grid>
+
+        <!-- Bouton menu, toujours au-dessus de tout pour rester cliquable -->
+        <Button x:Name="ToggleSidebarButton"
+                Text="☰"
+                Clicked="OnToggleSidebarClicked"
+                WidthRequest="44"
+                HeightRequest="44"
+                Padding="0"
+                Margin="10"
+                HorizontalOptions="Start"
+                VerticalOptions="Start" />
+
+        <!-- Popup Paramètres -->
+        <Grid x:Name="SettingsOverlay"
+              IsVisible="False"
+              BackgroundColor="#99000000">
+            <!-- Le fond de la popup DOIT suivre le thème : les Label/Entry/Picker qu'elle contient
+                 passent en blanc en thème Sombre (styles par défaut de Styles.xaml). Un fond blanc
+                 figé ici donnait du texte blanc sur blanc, illisible. -->
+            <Border x:Name="SettingsFrame"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    WidthRequest="440"
+                    HeightRequest="560"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                    StrokeThickness="0"
+                    Padding="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="14" />
+                </Border.StrokeShape>
+                <Border.Shadow>
+                    <Shadow Brush="Black" Opacity="0.3" Radius="20" Offset="0,4" />
+                </Border.Shadow>
+                <Grid RowDefinitions="Auto,Auto,*">
+
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,12">
+                        <Label Text="Paramètres" FontAttributes="Bold" FontSize="18" VerticalOptions="Center" />
+                        <Button Grid.Column="1"
+                                Text="✕"
+                                WidthRequest="36"
+                                HeightRequest="36"
+                                Padding="0"
+                                Clicked="OnCloseSettingsClicked" />
+                    </Grid>
+
+                    <!-- Grid à colonnes égales et non HorizontalStackLayout : à 4 onglets,
+                         des boutons à largeur naturelle débordent des 440 px du popup. -->
+                    <Grid Grid.Row="1"
+                          Padding="16,0,16,10"
+                          ColumnSpacing="6"
+                          ColumnDefinitions="*,*,*,*">
+                        <Button x:Name="ModelTabButton" Grid.Column="0" Text="Modèle" FontSize="12" Padding="0" Clicked="OnShowModelTabClicked" />
+                        <Button x:Name="UserTabButton" Grid.Column="1" Text="Utilisateur" FontSize="12" Padding="0" Clicked="OnShowUserTabClicked" />
+                        <Button x:Name="AppTabButton" Grid.Column="2" Text="Application" FontSize="12" Padding="0" Clicked="OnShowAppTabClicked" />
+                        <Button x:Name="KnowledgeTabButton" Grid.Column="3" Text="Documents" FontSize="12" Padding="0" Clicked="OnShowKnowledgeTabClicked" />
+                    </Grid>
+
+                    <ContentView x:Name="SettingsContent" Grid.Row="2" />
+
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Petite notification temporaire (ex: "Copié !") -->
+        <Border x:Name="ToastBorder"
+                IsVisible="False"
+                InputTransparent="True"
+                BackgroundColor="#CC000000"
+                Padding="18,10"
+                HorizontalOptions="Center"
+                VerticalOptions="End"
+                Margin="0,0,0,90">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="20" />
+            </Border.StrokeShape>
+            <Label x:Name="ToastLabel" TextColor="White" FontSize="14" />
+        </Border>
+
+    </Grid>
+
+</ContentPage>

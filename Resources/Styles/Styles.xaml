@@ -18,8 +18,14 @@
         <Setter Property="StrokeThickness" Value="1"/>
     </Style>
 
+    <!-- Color et NON BackgroundColor (la valeur du modèle MAUI par défaut) : sur un BoxView, Color
+         remplit le rectangle et BackgroundColor peint le fond derrière lui. Viser BackgroundColor
+         rendait ce style INCONTOURNABLE — un BoxView écrivant Color="Transparent" restait peint en
+         Gray200, soit un grand bloc gris clair en thème sombre (l'espace vide sous le dernier
+         message, ChatBottomSpacer). Tous les BoxView du projet pilotent leur apparence via Color,
+         le style doit donc porter sur la même propriété pour rester surchargeable. -->
     <Style TargetType="BoxView">
-        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
     </Style>
 
     <Style TargetType="Button">

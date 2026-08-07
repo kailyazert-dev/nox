@@ -5,10 +5,23 @@
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.SEND_SMS" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<!-- Géolocalisation. Les deux sont déclarées : COARSE seule suffirait pour la météo, mais
+	     Android n'accorde FINE que si elle est demandée, et l'utilisateur choisit lui-même entre
+	     position approximative et précise dans la boîte de dialogue système. -->
+	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+	<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 	<!-- Android 11+ : nécessaire pour que le service de reconnaissance vocale soit visible/disponible. -->
 	<queries>
 		<intent>
 			<action android:name="android.speech.RecognitionService" />
+		</intent>
+		<!-- Sans cette déclaration, Android 11+ cache WhatsApp à Nox : le lien whatsapp:// de
+		     SendWhatsAppTool échouerait avec ActivityNotFoundException, comme si l'app
+		     n'était pas installée. -->
+		<package android:name="com.whatsapp" />
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="whatsapp" />
 		</intent>
 	</queries>
 </manifest>

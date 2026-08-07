@@ -49,5 +49,57 @@ public static class SettingsKeys
             "Sombre" => AppTheme.Dark,
             _ => AppTheme.Unspecified,
         };
+
+#if ANDROID
+        // RequestedTheme et non le libellé : « Système » doit être résolu en clair ou sombre réel.
+        ApplyAndroidSystemBars(Application.Current.RequestedTheme == AppTheme.Dark);
+#endif
     }
+
+#if ANDROID
+    // Les barres système d'Android échappent totalement à MAUI : leur couleur vient du thème
+    // Android, que l'on ne peut PAS piloter par un dossier de ressources values-night/. Android
+    // choisit ces ressources d'après le thème du SYSTÈME, alors que Nox laisse choisir le sien
+    // dans ses réglages — téléphone en clair + Nox en sombre donnait donc une barre claire.
+    // D'où ce réglage à l'exécution, seul endroit qui connaît le thème réellement appliqué.
+    private static void ApplyAndroidSystemBars(bool isDark)
+    {
+        var window = Platform.CurrentActivity?.Window;
+        if (window is null)
+            return;
+
+        // Mêmes couleurs que le style Page de Styles.xaml : la zone derrière les barres doit
+        // prolonger la page, sinon la jointure se voit.
+        var background = isDark
+            ? Android.Graphics.Color.ParseColor("#1f1f1f")   // OffBlack
+            : Android.Graphics.Color.White;
+
+        // C'est CETTE ligne qui corrige le liseré sur Android 15. En mode « bord à bord » (imposé
+        // aux apps visant l'API 35+), la zone des barres système laisse voir le fond de la FENÊTRE
+        // et non celui de la page MAUI : il restait donc clair pendant que la page était sombre.
+        window.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(background));
+
+        // Android 10 à 14 : le système peut poser un voile translucide derrière les barres pour
+        // garantir le contraste des icônes — voile blanc sur fond sombre, donc un gris clair. On
+        // le désactive puisqu'on gère nous-mêmes le contraste juste en dessous.
+        // Ces deux propriétés sont dépréciées à partir d'Android 15, où elles ne font plus rien :
+        // sans effet donc sur le téléphone de test, mais utiles sur les versions antérieures.
+        if (OperatingSystem.IsAndroidVersionAtLeast(29))
+        {
+#pragma warning disable CA1422 // Déprécié sur Android 35+, sans effet — conservé pour Android 10-14.
+            window.NavigationBarContrastEnforced = false;
+            window.StatusBarContrastEnforced = false;
+#pragma warning restore CA1422
+        }
+
+        // Sans voile système, plus rien ne garantit la lisibilité des icônes des barres : on la
+        // règle nous-mêmes, icônes sombres sur fond clair et inversement.
+        var insets = AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView);
+        if (insets is not null)
+        {
+            insets.AppearanceLightNavigationBars = !isDark;
+            insets.AppearanceLightStatusBars = !isDark;
+        }
+    }
+#endif
 }

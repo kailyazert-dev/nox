@@ -233,6 +233,27 @@
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="models:Conversation">
                         <Grid Padding="8,10" ColumnDefinitions="*,Auto">
+                            <!-- Sans ces états, chaque plateforme applique SA couleur de sélection :
+                                 un discret gris sur Windows, mais un aplat orange vif sur Android,
+                                 étranger à la palette violette de l'app. Les déclarer ici impose la
+                                 même apparence partout. Couleur fixe et non AppThemeBinding : le
+                                 panneau est toujours sombre (#1E1E20), quel que soit le thème. -->
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroupList>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal">
+                                            <VisualState.Setters>
+                                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Selected">
+                                            <VisualState.Setters>
+                                                <Setter Property="BackgroundColor" Value="{StaticResource SurfaceDark}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateGroupList>
+                            </VisualStateManager.VisualStateGroups>
                             <Label Grid.Column="0"
                                    Text="{Binding Title}"
                                    TextColor="White"
@@ -276,7 +297,7 @@
             <Border x:Name="SettingsFrame"
                     HorizontalOptions="Center"
                     VerticalOptions="Center"
-                    WidthRequest="440"
+                    WidthRequest="540"
                     HeightRequest="560"
                     BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
                     StrokeThickness="0"
@@ -299,16 +320,22 @@
                                 Clicked="OnCloseSettingsClicked" />
                     </Grid>
 
-                    <!-- Grid à colonnes égales et non HorizontalStackLayout : à 4 onglets,
-                         des boutons à largeur naturelle débordent des 440 px du popup. -->
+                    <!-- Grid à colonnes égales et non HorizontalStackLayout : à largeur
+                         naturelle, ces boutons déborderaient de la popup.
+                         Trois onglets seulement : Documents et Contacts ne sont plus des onglets,
+                         ils sont hébergés dans Utilisateur (voir UserSettingsView). La popup
+                         reste à 540 px pour autant — ce sont ces deux écrans, avec leurs listes
+                         et leurs formulaires, qui ont besoin de la place, pas la barre d'onglets.
+                         Sa largeur est fixée à DEUX endroits qui doivent rester d'accord :
+                         SettingsFrame.WidthRequest ci-dessus et le Math.Min(540, …) de
+                         MainPage.OnSizeAllocated. -->
                     <Grid Grid.Row="1"
                           Padding="16,0,16,10"
                           ColumnSpacing="6"
-                          ColumnDefinitions="*,*,*,*">
-                        <Button x:Name="ModelTabButton" Grid.Column="0" Text="Modèle" FontSize="12" Padding="0" Clicked="OnShowModelTabClicked" />
-                        <Button x:Name="UserTabButton" Grid.Column="1" Text="Utilisateur" FontSize="12" Padding="0" Clicked="OnShowUserTabClicked" />
-                        <Button x:Name="AppTabButton" Grid.Column="2" Text="Application" FontSize="12" Padding="0" Clicked="OnShowAppTabClicked" />
-                        <Button x:Name="KnowledgeTabButton" Grid.Column="3" Text="Documents" FontSize="12" Padding="0" Clicked="OnShowKnowledgeTabClicked" />
+                          ColumnDefinitions="*,*,*">
+                        <Button x:Name="UserTabButton" Grid.Column="0" Text="Utilisateur" FontSize="12" Padding="0" Clicked="OnShowUserTabClicked" />
+                        <Button x:Name="AppTabButton" Grid.Column="1" Text="Application" FontSize="12" Padding="0" Clicked="OnShowAppTabClicked" />
+                        <Button x:Name="ModelTabButton" Grid.Column="2" Text="Modèle" FontSize="12" Padding="0" Clicked="OnShowModelTabClicked" />
                     </Grid>
 
                     <ContentView x:Name="SettingsContent" Grid.Row="2" />

@@ -30,7 +30,11 @@ public class OpenAiService          // public sur la classe permet de la rendre 
         toolRegistry.Register(new SendEmailTool());             // Tool du dossier Services/Tools
         toolRegistry.Register(new ReadEmailsTool());            // Lecture IMAP de la boîte de réception
         toolRegistry.Register(new GetWeatherTool());            // Tool du dossier Services/Tools
+        toolRegistry.Register(new GetLocationTool());           // Position de l'appareil (permission demandée à l'usage)
         toolRegistry.Register(new SendSmsTool());               // Tool du dossier Services/Tools
+        toolRegistry.Register(new SendWhatsAppTool());          // Ouvre WhatsApp pré-rempli : n'envoie pas lui-même
+        toolRegistry.Register(new SearchContactsTool());        // Répertoire : retrouver une adresse ou un numéro par le nom
+        toolRegistry.Register(new SaveContactTool());           // Répertoire en écriture : créer ou compléter une fiche
         toolRegistry.Register(new SearchKnowledgeTool(apiKey)); // RAG : celui-ci a besoin de la clé pour vectoriser la question
         toolRegistry.Register(new SaveKnowledgeTool(apiKey));   // RAG en écriture : même besoin, pour vectoriser le texte enregistré
         toolRegistry.Register(new UpdateKnowledgeTool(apiKey)); // RAG en modification : évite qu'une correction crée un doublon au lieu de corriger
@@ -59,7 +63,11 @@ public class OpenAiService          // public sur la classe permet de la rendre 
         "send_email" => "Envoi d'un e-mail",
         "read_emails" => "Lecture de ta boîte mail",
         "send_sms" => "Envoi d'un SMS",
+        "send_whatsapp" => "Préparation d'un message WhatsApp",
         "get_weather" => "Consultation de la météo",
+        "get_location" => "Lecture de ta position",
+        "search_contacts" => "Consultation de ton répertoire",
+        "save_contact" => "Enregistrement dans ton répertoire",
         "search_knowledge" => "Recherche dans tes documents",
         "save_knowledge" => "Enregistrement dans tes documents",
         "update_knowledge" => "Mise à jour de tes documents",
@@ -75,7 +83,15 @@ public class OpenAiService          // public sur la classe permet de la rendre 
     /// morceau du flux, pour que l'interface l'affiche en direct. Le service ne connaît
     /// toujours pas l'UI : il ne fait que « publier » des données.
     /// </param>
-    public async Task<AssistantReply> SendMessageAsync(IEnumerable<ChatMessage> history, IProgress<ReplyUpdate>? progress = null)
+    /// <param name="cancellationToken">
+    /// Facultatif : permet à l'appelant d'interrompre la génération en cours (bouton « Stop »).
+    /// Une annulation n'est PAS une erreur ici : la méthode renvoie normalement le texte déjà
+    /// reçu, l'utilisateur garde donc sous les yeux ce qui avait commencé à s'écrire.
+    /// </param>
+    public async Task<AssistantReply> SendMessageAsync(
+        IEnumerable<ChatMessage> history,
+        IProgress<ReplyUpdate>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         var toolSteps = new List<string>();     // Rempli de façon synchrone : toujours complet au retour.
         var answer = new StringBuilder();       // Le texte accumulé, tous tours d'outils confondus.
@@ -109,28 +125,44 @@ public class OpenAiService          // public sur la classe permet de la rendre 
         //----------------------------------------------------------------------------------------------------------------------------------------------------
         //------------------------------------------------             La boucle agentique                   -------------------------------------------------
         //----------------------------------------------------------------------------------------------------------------------------------------------------
-        for (var iteration = 0; iteration < MaxToolIterations; iteration++)
+        // Tout le déroulé est enveloppé dans un try : une annulation (bouton « Stop ») coupe le flux
+        // en levant une OperationCanceledException depuis n'importe quel await ci-dessous. On la
+        // rattrape ici, une seule fois, et on sort par la sortie normale avec ce qui a déjà été reçu.
+        try
         {
-            var turn = await StreamTurnAsync();                                                            // Lit le flux jusqu'au bout en publiant le texte au fil de l'eau
-
-            if (turn.FunctionCalls.Count == 0)                                                             // Zéro demande d'outil :
-                return new AssistantReply(answer.ToString(), toolSteps);                                       // C'est la réponse finale, on la retourne avec les outils utilisés.
-
-            foreach (var item in turn.OutputItems)                                                          // Pour chaque élément produit par le modèle
-                options.InputItems.Add(item);                                                                   // Ajoute l'appel dans la conversation (obligatoire avant d'injecter un résultat).
-
-            foreach (var call in turn.FunctionCalls)                                                        // Pour chaque demandes d'outils dans la list
+            for (var iteration = 0; iteration < MaxToolIterations; iteration++)
             {
-                AddStep($"🔧 {DescribeTool(call.FunctionName)}");                                                   // Prévient l'interface avant de lancer l'outil (il peut être lent).
-                var result = await toolRegistry.ExecuteAsync(call.FunctionName, call.FunctionArguments.ToString()); // exécute le tool.
-                options.InputItems.Add(ResponseItem.CreateFunctionCallOutputItem(call.CallId, result));             // Ajoute la réponse du tool à la conversation.
+                var turn = await StreamTurnAsync();                                                            // Lit le flux jusqu'au bout en publiant le texte au fil de l'eau
+
+                if (turn.FunctionCalls.Count == 0)                                                             // Zéro demande d'outil :
+                    return new AssistantReply(answer.ToString(), toolSteps);                                       // C'est la réponse finale, on la retourne avec les outils utilisés.
+
+                foreach (var item in turn.OutputItems)                                                          // Pour chaque élément produit par le modèle
+                    options.InputItems.Add(item);                                                                   // Ajoute l'appel dans la conversation (obligatoire avant d'injecter un résultat).
+
+                foreach (var call in turn.FunctionCalls)                                                        // Pour chaque demandes d'outils dans la list
+                {
+                    // Un outil n'est pas interruptible (ToolRegistry avale toute exception, jeton
+                    // d'annulation compris) : on vérifie donc AVANT de le lancer plutôt que pendant.
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    AddStep($"🔧 {DescribeTool(call.FunctionName)}");                                                   // Prévient l'interface avant de lancer l'outil (il peut être lent).
+                    var result = await toolRegistry.ExecuteAsync(call.FunctionName, call.FunctionArguments.ToString()); // exécute le tool.
+                    options.InputItems.Add(ResponseItem.CreateFunctionCallOutputItem(call.CallId, result));             // Ajoute la réponse du tool à la conversation.
+                }
             }
+
+            // Limite de tours atteinte : on demande une réponse finale sans autoriser
+            // de nouvel appel d'outil, pour toujours renvoyer quelque chose d'utile.
+            options.Tools.Clear();
+            await StreamTurnAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Arrêt demandé par l'utilisateur : ce n'est pas une panne, on ne relance pas
+            // l'exception. La réponse partielle est retournée comme une réponse normale.
         }
 
-        // Limite de tours atteinte : on demande une réponse finale sans autoriser
-        // de nouvel appel d'outil, pour toujours renvoyer quelque chose d'utile.
-        options.Tools.Clear();
-        await StreamTurnAsync();
         return new AssistantReply(answer.ToString(), toolSteps);
 
 
@@ -148,7 +180,9 @@ public class OpenAiService          // public sur la classe permet de la rendre 
             var functionCalls = new List<FunctionCallResponseItem>();
             var firstDeltaOfTurn = true;
 
-            await foreach (var update in client.CreateResponseStreamingAsync(options))
+            // Le jeton est passé à l'appel réseau lui-même : la connexion HTTP est réellement
+            // coupée à l'annulation, on ne se contente pas d'ignorer la suite du flux.
+            await foreach (var update in client.CreateResponseStreamingAsync(options, cancellationToken))
             {
                 switch (update)
                 {

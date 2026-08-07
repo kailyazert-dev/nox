@@ -19,9 +19,24 @@ public partial class ModelSettingsView : ContentView
         ModelPicker.SelectedItem = Preferences.Default.Get(SettingsKeys.SelectedModel, SettingsKeys.DefaultModel);
 
         SystemPromptEditor.Text = Preferences.Default.Get(SettingsKeys.SystemPrompt, SettingsKeys.DefaultSystemPrompt);
+
+        TonePicker.ItemsSource = SettingsKeys.ToneOptions;
+        TonePicker.SelectedItem = Preferences.Default.Get(SettingsKeys.NoxTone, SettingsKeys.DefaultTone);
+
         RefreshKeys();
 
         isInitializing = false;
+    }
+
+    // Enregistrée au changement, comme le modèle et le thème, et non derrière un bouton
+    // « Enregistrer » : ces trois réglages sont un choix dans une liste, il n'y a pas de saisie
+    // en cours à valider. Le prompt système, lui, garde son bouton — on y tape du texte.
+    void OnToneChanged(object? sender, EventArgs e)
+    {
+        if (isInitializing || TonePicker.SelectedItem is not string tone)
+            return;
+
+        Preferences.Default.Set(SettingsKeys.NoxTone, tone);
     }
 
     void OnModelChanged(object? sender, EventArgs e)

@@ -41,6 +41,10 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <!-- Géolocalisation. Sur Windows il n'y a pas de boîte de dialogue par application : l'accès
+         dépend du réglage système Confidentialité > Localisation. S'il est désactivé, l'appel
+         échoue proprement et LocationService renvoie un message explicite. -->
+    <DeviceCapability Name="location" />
   </Capabilities>
 
 </Package>

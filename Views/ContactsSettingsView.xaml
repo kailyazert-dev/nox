@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:Nox.Models"
+             x:Class="Nox.Views.ContactsSettingsView">
+
+    <!-- Même structure que l'onglet Documents : deux panneaux dans une seule cellule, dont un
+         seul est visible à la fois — la liste, ou la fiche. Un DisplayPromptAsync ne conviendrait
+         pas, il ne demande qu'UNE valeur alors qu'une fiche en compte quatre. -->
+    <Grid Padding="20">
+
+        <Grid x:Name="ContactListPanel">
+
+            <!-- CollectionView : défilement propre, virtualisation, et une sélection native qui
+                 ne se dispute pas le clic avec le bouton de suppression.
+                 Tout l'écran défile parce que l'en-tête est DANS la liste (CollectionView.Header)
+                 au lieu d'être une ligne fixe au-dessus. Un ScrollView englobant la CollectionView
+                 aurait été le réflexe naturel, mais c'est un piège : privée de hauteur imposée,
+                 elle ne se mesure plus correctement. -->
+            <CollectionView x:Name="ContactsView"
+                            SelectionMode="Single"
+                            SelectionChanged="OnContactSelected">
+
+                <CollectionView.Header>
+                    <VerticalStackLayout Spacing="6" Padding="0,0,0,12">
+                        <Label Text="Répertoire" FontAttributes="Bold" />
+                        <Label Text="Enregistre les coordonnées de tes proches : Nox pourra les retrouver seul quand tu lui diras d'écrire à quelqu'un par son nom. Touche une fiche pour la modifier."
+                               FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+
+                        <Button x:Name="AddContactButton"
+                                Text="+ Ajouter un contact"
+                                FontSize="12" Padding="4,0"
+                                Clicked="OnAddContactClicked" />
+
+                        <Label x:Name="ContactCountLabel" FontSize="11"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+
+                <CollectionView.EmptyView>
+                    <Label Text="Aucun contact pour le moment."
+                           FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Contact">
+                        <Grid Padding="0,6" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Grid.Column="0" VerticalOptions="Center">
+                                <!-- TailTruncation : un nom long ne doit pas déformer la ligne
+                                     ni pousser le bouton de suppression hors du cadre. -->
+                                <Label Text="{Binding DisplayName}"
+                                       FontSize="13" FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation" />
+                                <!-- Masqué quand la fiche n'a ni e-mail ni téléphone : une ligne
+                                     vide sous le nom passerait pour un défaut d'affichage. -->
+                                <Label Text="{Binding Details}"
+                                       IsVisible="{Binding HasDetails}"
+                                       FontSize="11" LineBreakMode="TailTruncation"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                            </VerticalStackLayout>
+
+                            <Button Grid.Column="1"
+                                    Text="🗑"
+                                    WidthRequest="40" Padding="0"
+                                    BackgroundColor="Transparent" TextColor="IndianRed"
+                                    CommandParameter="{Binding .}"
+                                    Clicked="OnDeleteContactClicked" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+        </Grid>
+
+        <!-- Fiche : le MÊME écran sert à créer et à modifier. Les deux cas ne diffèrent que par
+             le titre et par la présence d'une fiche en base, il n'y a donc pas de raison de
+             maintenir deux formulaires identiques. -->
+        <Grid x:Name="ContactDetailPanel" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
+
+            <VerticalStackLayout Grid.Row="0" Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Button x:Name="CancelContactButton" Grid.Column="0"
+                            Text="← Liste"
+                            HorizontalOptions="Start"
+                            FontSize="12" Padding="8,0"
+                            BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}"
+                            Clicked="OnCancelContactClicked" />
+
+                    <Button x:Name="SaveContactButton" Grid.Column="1"
+                            Text="💾 Enregistrer"
+                            FontSize="12" Padding="10,0"
+                            Clicked="OnSaveContactClicked" />
+                </Grid>
+
+                <Label x:Name="DetailTitleLabel" FontAttributes="Bold" />
+            </VerticalStackLayout>
+
+            <!-- ScrollView sans danger ici, contrairement au panneau liste : il n'y a aucune
+                 CollectionView à l'intérieur, seulement des champs. Sans lui, les quatre champs
+                 et leurs libellés dépassent dès que la fenêtre est réduite, et le bas du
+                 formulaire devient inatteignable. -->
+            <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="10">
+                <Label Text="Nom" FontSize="11"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                <Entry x:Name="NameEntry" Placeholder="Marie Dupont" FontSize="13" />
+
+                <Label Text="Surnom" FontSize="11"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                <Entry x:Name="NicknameEntry" Placeholder="Maman" FontSize="13" />
+
+                <Label Text="E-mail" FontSize="11"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                <!-- Keyboard=Email : sur mobile, le clavier propose alors « @ » et « . » -->
+                <Entry x:Name="EmailEntry" Placeholder="marie@exemple.fr" Keyboard="Email" FontSize="13" />
+
+                <Label Text="Téléphone" FontSize="11"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                <!-- Keyboard=Telephone : pavé numérique sur mobile.
+                     Le libellé n'exige plus le format international : PhoneNumber.ToInternational
+                     convertit à l'enregistrement, et réécrit le champ pour que ce soit visible.
+                     L'exemple montre les deux écritures acceptées. -->
+                <Entry x:Name="PhoneEntry" Placeholder="06 12 34 56 78 ou +1 202 555 0143" Keyboard="Telephone" FontSize="13" />
+            </VerticalStackLayout>
+            </ScrollView>
+
+        </Grid>
+
+    </Grid>
+</ContentView>

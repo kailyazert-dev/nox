@@ -25,6 +25,44 @@ Only `HistoryCleared` currently has a subscriber. `DisplayNameChanged` is still 
 and editable but displayed nowhere — either wire it back into a UI element or drop the setting, the
 event, and the Réglages → Utilisateur field together.
 
+## `PhoneNumber` — France is an assumption, and a deliberate one
+
+`PhoneNumber.ToInternational` turns `06 12 34 56 78` into `+33612345678`, because WhatsApp only
+accepts international numbers while people naturally type the national form. Called from the three
+places a number enters the app: the Contacts form (`ContactsSettingsView`), `SaveContactTool`, and
+`SendWhatsAppTool`.
+
+Defaulting to `+33` is a real assumption — Nox is a single-user personal app — and it is applied
+**only to recognisably national forms**. Anything already international (leading `+` or `00`) is
+merely stripped of spacing, and an unrecognised shape is returned **unchanged**, which is what the
+guard in `SendWhatsAppTool` tests: no leading `+` after conversion means "refuse and ask", because
+guessing there would open a chat with a stranger.
+
+The form normalises **on save, not on keystroke** (that would move the caret on every character) and
+writes the result back into the field, so the conversion is visible rather than a surprise later.
+
+## `LocationService` — an unavailable position is a normal case
+
+`TryGetCurrentAsync` returns `(UserLocation?, string? Error)` and **never throws**: a refused
+permission, a disabled GPS or an indoor device are expected outcomes, not failures, and must not
+abort a conversation turn. The error string is written in French because it goes straight to the
+model as a tool result.
+
+Three details that are easy to get wrong:
+
+- The permission request runs on the **main thread** (`MainThread.InvokeOnMainThreadAsync`). It
+  shows a system dialog and needs the current activity, while tools execute on a background thread.
+- It falls back to `GetLastKnownLocationAsync` when the live read returns nothing. A cold GPS gives
+  nothing for tens of seconds; a slightly stale position beats a failure for a use like the weather.
+- **Reverse geocoding is caught separately** from everything else. `Geocoding` is a distinct service
+  that some platforms don't provide, and not knowing the city name must not lose the coordinates —
+  which are what the weather actually needs.
+
+Permissions are declared per platform: `ACCESS_COARSE_LOCATION` + `ACCESS_FINE_LOCATION` in
+`Platforms/Android/AndroidManifest.xml`, `<DeviceCapability Name="location" />` in
+`Platforms/Windows/Package.appxmanifest`. Windows has no per-app prompt — access follows the system
+Privacy setting, so a refusal there surfaces as an error rather than a dialog.
+
 ## `DialogService`
 
 `ContentView` has no `DisplayAlert`/`DisplayPromptAsync`, so all dialogs raised from the Settings

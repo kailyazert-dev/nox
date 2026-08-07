@@ -48,8 +48,8 @@ For the Android build and phone deploy, see [docs/android.md](docs/android.md).
 ## Structure du projet
 
 ```
-Views/      UI only — MainPage (chat + sidebar) and the four Settings ContentViews
-Models/     plain data — ChatMessage, Conversation, ApiKeyEntry, KnowledgeDocument, DocumentChunk
+Views/      UI only — MainPage (chat + sidebar) and the five Settings ContentViews
+Models/     plain data — ChatMessage, Conversation, ApiKeyEntry, KnowledgeDocument, DocumentChunk, Contact
 Data/       ChatDatabase — SQLite persistence (sqlite-net-pcl)
 Services/   business logic, no UI dependencies
   Tools/    tool-calling (ITool, ToolRegistry, ToolArguments) — wired into OpenAiService
@@ -60,6 +60,7 @@ docs/       long-form walkthroughs, linked from the folder CLAUDE.md files
 | Folder guide | Covers |
 |---|---|
 | [Views/CLAUDE.md](Views/CLAUDE.md) | the Settings popup overlay, dialogs, UI refresh; points to `docs/ui-rendering.md` |
+| [Models/CLAUDE.md](Models/CLAUDE.md) | the `[Ignore]` rule, adding a property without a migration, why `ChatMessage` notifies |
 | [Data/CLAUDE.md](Data/CLAUDE.md) | conversations & persistence, the `ChatDatabase` singleton, what "clear history" deletes |
 | [Services/CLAUDE.md](Services/CLAUDE.md) | live-read settings, `AppEvents`, streaming replies, OpenAI SDK usage |
 | [Services/Tools/CLAUDE.md](Services/Tools/CLAUDE.md) | tool-calling flow & safety boundaries; points to `docs/tool-calling.md` |

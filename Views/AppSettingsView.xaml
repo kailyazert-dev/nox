@@ -9,17 +9,11 @@
             <Picker x:Name="ThemePicker" SelectedIndexChanged="OnThemeChanged" />
         </VerticalStackLayout>
 
-        <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+        <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
 
-        <VerticalStackLayout Spacing="6">
-            <Label Text="Compte Gmail (envoi d'emails)" FontAttributes="Bold" />
-            <Entry x:Name="GmailAddressEntry" Placeholder="ton.adresse@gmail.com" Keyboard="Email" />
-            <Entry x:Name="GmailAppPasswordEntry" Placeholder="Mot de passe d'application Google" IsPassword="True" />
-            <Button Text="Enregistrer le compte Gmail" Clicked="OnSaveGmailClicked" />
-        </VerticalStackLayout>
-
-        <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
-
+        <!-- Reste ici et non dans l'onglet Utilisateur : l'historique est une donnée de
+             l'application, pas une information sur la personne. Ne supprime ni les documents,
+             ni les contacts (voir Data/CLAUDE.md). -->
         <VerticalStackLayout Spacing="6">
             <Label Text="Données" FontAttributes="Bold" />
             <Button Text="Effacer tout l'historique"

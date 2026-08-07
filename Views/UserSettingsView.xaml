@@ -2,19 +2,71 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Nox.Views.UserSettingsView">
-    <VerticalStackLayout Padding="20" Spacing="20">
 
-        <VerticalStackLayout Spacing="6">
-            <Label Text="Nom affiché" FontAttributes="Bold" />
-            <Entry x:Name="DisplayNameEntry" Placeholder="Ton nom" />
-        </VerticalStackLayout>
+    <!-- Deux panneaux dans une seule cellule, dont un seul est visible : la fiche utilisateur,
+         ou l'un des deux écrans qu'elle héberge (Documents, Contacts). Ces deux écrans sont des
+         ContentView complets réutilisés tels quels — les recopier ici en aurait fait une seconde
+         version à maintenir en parallèle. -->
+    <Grid>
 
-        <VerticalStackLayout Spacing="6">
-            <Label Text="Personnalité de Nox" FontAttributes="Bold" />
-            <Picker x:Name="TonePicker" />
-        </VerticalStackLayout>
+        <ScrollView x:Name="ProfilePanel">
+            <VerticalStackLayout Padding="20" Spacing="20">
 
-        <Button Text="Enregistrer" Clicked="OnSaveClicked" />
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Nom affiché" FontAttributes="Bold" />
+                    <Entry x:Name="DisplayNameEntry" Placeholder="Ton nom" />
+                </VerticalStackLayout>
 
-    </VerticalStackLayout>
+                <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+
+                <!-- Adresse et mot de passe de l'utilisateur, c'est-à-dire son compte d'envoi.
+                     Le mot de passe attendu n'est PAS celui du compte Google mais un « mot de
+                     passe d'application » : Gmail refuse le mot de passe principal en SMTP. -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Adresse e-mail" FontAttributes="Bold" />
+                    <Entry x:Name="GmailAddressEntry" Placeholder="ton.adresse@gmail.com" Keyboard="Email" />
+
+                    <Label Text="Mot de passe d'application Google" FontSize="11"
+                           TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                    <!-- Jamais pré-rempli au chargement : la valeur vit dans SecureStorage et
+                         n'est relue que par l'envoi. Un champ vide signifie « inchangé ». -->
+                    <Entry x:Name="GmailAppPasswordEntry" Placeholder="Laisser vide pour ne pas changer" IsPassword="True" />
+                </VerticalStackLayout>
+
+                <Button Text="Enregistrer" Clicked="OnSaveClicked" />
+
+                <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Mes données" FontAttributes="Bold" />
+                    <Label Text="Les documents que Nox peut consulter, et le répertoire dans lequel il retrouve les coordonnées de tes proches."
+                           FontSize="12"
+                           TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+
+                    <Button Text="📄 Mes documents" Clicked="OnOpenDocumentsClicked" />
+                    <Button Text="👤 Mes contacts" Clicked="OnOpenContactsClicked" />
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Écran hébergé. Row="*" pour que l'enfant reçoive toute la hauteur restante : ces
+             vues gèrent elles-mêmes leur défilement, un ScrollView de plus autour ferait deux
+             défilements imbriqués qui se disputeraient la molette. -->
+        <Grid x:Name="HostedPanel" IsVisible="False" RowDefinitions="Auto,*">
+            <Button x:Name="BackToProfileButton" Grid.Row="0"
+                    Text="← Réglages"
+                    HorizontalOptions="Start"
+                    Margin="20,16,20,0"
+                    FontSize="12" Padding="8,0"
+                    BackgroundColor="Transparent"
+                    TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                    Clicked="OnBackToProfileClicked" />
+
+            <!-- Sans padding propre : KnowledgeSettingsView et ContactsSettingsView portent
+                 déjà le leur, en ajouter un ici doublerait les marges. -->
+            <ContentView x:Name="HostedContent" Grid.Row="1" />
+        </Grid>
+
+    </Grid>
 </ContentView>

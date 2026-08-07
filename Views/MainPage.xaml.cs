@@ -25,6 +25,10 @@ public partial class MainPage : ContentPage
     bool layoutInitialized;
     CancellationTokenSource? toastCts;
 
+    // Non nul UNIQUEMENT pendant une génération : c'est donc aussi l'indicateur « une réponse est
+    // en cours ». Un clic sur Envoyer pendant ce temps déclenche l'annulation au lieu d'un envoi.
+    CancellationTokenSource? generationCts;
+
     // --- Défilement de la zone de chat ---
     //
     // Un seul défilement automatique, et c'est volontaire : à l'envoi, la question remonte en haut de
@@ -71,7 +75,9 @@ public partial class MainPage : ContentPage
         if (width > 0 && height > 0)
         {
             // La popup Paramètres doit toujours tenir dans la fenêtre, même réduite.
-            SettingsFrame.WidthRequest = Math.Min(440, width - 40);
+            // 540 doit rester égal au WidthRequest écrit dans MainPage.xaml : cette ligne
+            // l'écrase au premier redimensionnement, un désaccord se verrait aussitôt.
+            SettingsFrame.WidthRequest = Math.Min(540, width - 40);
             SettingsFrame.HeightRequest = Math.Min(560, height - 40);
         }
 
@@ -198,7 +204,8 @@ public partial class MainPage : ContentPage
 
     private void OnOpenSettingsClicked(object? sender, EventArgs e)
     {
-        SettingsContent.Content = new ModelSettingsView();
+        // S'ouvre sur le premier onglet de la barre, Utilisateur.
+        SettingsContent.Content = new UserSettingsView();
         SettingsOverlay.IsVisible = true;
     }
 
@@ -214,7 +221,8 @@ public partial class MainPage : ContentPage
 
     private void OnShowAppTabClicked(object? sender, EventArgs e) => SettingsContent.Content = new AppSettingsView();
 
-    private void OnShowKnowledgeTabClicked(object? sender, EventArgs e) => SettingsContent.Content = new KnowledgeSettingsView();
+    // Documents et Contacts n'ont plus de gestionnaire ici : ils ne sont plus des onglets, c'est
+    // UserSettingsView qui les ouvre depuis sa section « Mes données ».
 
     private async void OnNewConversationClicked(object? sender, EventArgs e)
     {
@@ -451,6 +459,16 @@ public partial class MainPage : ContentPage
 
     private async void OnSendClicked(object? sender, EventArgs e)
     {
+        // Une génération est en cours : le bouton affiche « ⏹ Stop », ce clic l'interrompt.
+        // La touche Entrée (sender = l'Entry) est ignorée dans ce cas : arrêter une réponse doit
+        // être un geste volontaire, pas le résultat d'un appui réflexe dans la zone de saisie.
+        if (generationCts is not null)
+        {
+            if (sender is not Entry)
+                generationCts.Cancel();
+            return;
+        }
+
         var text = MessageEntry.Text?.Trim();
         if (string.IsNullOrEmpty(text) || currentConversation is null)
             return;
@@ -499,8 +517,11 @@ public partial class MainPage : ContentPage
         // hauteur supplémentaire sous la question et l'aide à atteindre le haut de l'écran.
         ScrollMessageToTop(userMessage);
 
-        // Empêche un second envoi tant que la réponse n'est pas revenue.
-        SendButton.IsEnabled = false;
+        // Le bouton reste ACTIF mais change de rôle : il sert maintenant à arrêter la génération.
+        // C'est aussi ce qui empêche un second envoi, puisque le clic part désormais dans la
+        // branche d'annulation en haut de cette méthode.
+        generationCts = new CancellationTokenSource();
+        SendButton.Text = "⏹ Stop";
         MicButton.IsEnabled = false;
 
         // Ce callback ne sert qu'à l'affichage en direct : le service envoie à chaque fois l'état
@@ -516,8 +537,14 @@ public partial class MainPage : ContentPage
         try
         {
             var service = new OpenAiService(apiKey);
-            var reply = await service.SendMessageAsync(history, progress);
-            replyMessage.Text = reply.Text;
+            var reply = await service.SendMessageAsync(history, progress, generationCts.Token);
+
+            // En cas d'arrêt, le service renvoie normalement le texte partiel : on le garde tel
+            // quel et on signale simplement la coupure, pour que la bulle ne se lise pas comme
+            // une réponse complète. Si rien n'était encore arrivé, la bulle serait vide.
+            replyMessage.Text = generationCts.IsCancellationRequested
+                ? (string.IsNullOrWhiteSpace(reply.Text) ? "_(génération arrêtée)_" : reply.Text + "\n\n_(génération arrêtée)_")
+                : reply.Text;
             // Les outils viennent du service, jamais du callback d'affichage : c'est la seule
             // source fiable, le callback pouvant encore être en file d'attente à cet instant.
             replyMessage.ToolSteps = string.Join("\n", reply.ToolSteps);
@@ -540,7 +567,9 @@ public partial class MainPage : ContentPage
             // La liste des outils est reprise par ToolSteps dans la bulle terminée : garder aussi
             // StatusText afficherait deux fois la même chose.
             replyMessage.StatusText = string.Empty;
-            SendButton.IsEnabled = true;
+            generationCts.Dispose();
+            generationCts = null;             // Remis à null AVANT de rendre la main : c'est lui qui rouvre l'envoi.
+            SendButton.Text = "Envoyer";
             MicButton.IsEnabled = true;
         }
 

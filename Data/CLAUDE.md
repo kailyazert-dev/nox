@@ -28,6 +28,16 @@ a migration path for existing databases — and for the same reason, `KnowledgeD
 `UpdatedAt` were added later without one either (rows predating them simply have an empty `Content`;
 see [../docs/rag.md](../docs/rag.md)).
 
+## Contacts
+
+The same DB file also holds the `Contact` table (added the same non-destructive way). Reads go
+through `GetContactsAsync`, which returns the **whole** directory — there is deliberately no SQL
+search method, because a personal address book is small and filtering in C# avoids depending on
+SQLite's `LIKE` semantics for case and accents. `FindContactAsync` is `async`/`await` rather than a
+returned task for the same reason as `FindDocumentAsync`: sqlite-net does not annotate
+`FirstOrDefaultAsync` as nullable, and awaiting converts the type.
+
 `ClearAllDataAsync` ("Effacer tout l'historique") deletes conversations and messages **only** — it
-deliberately leaves the knowledge base alone, since wiping chat history shouldn't destroy ingested
-documents. Deleting those goes through `DeleteDocumentAsync`, per document.
+deliberately leaves the knowledge base *and the contacts* alone, since wiping chat history shouldn't
+destroy ingested documents or the address book. Deleting those goes through `DeleteDocumentAsync` /
+`DeleteContactAsync`, one row at a time.

@@ -11,7 +11,7 @@
                 <Picker x:Name="ModelPicker" SelectedIndexChanged="OnModelChanged" />
             </VerticalStackLayout>
 
-            <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+            <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
 
             <VerticalStackLayout Spacing="6">
                 <Label Text="Prompt système" FontAttributes="Bold" />
@@ -19,7 +19,17 @@
                 <Button Text="Enregistrer le prompt" Clicked="OnSaveSystemPromptClicked" />
             </VerticalStackLayout>
 
-            <BoxView HeightRequest="1" BackgroundColor="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+            <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
+
+            <!-- La personnalité est ici et non dans l'onglet Utilisateur : c'est un réglage de la
+                 façon dont le modèle répond. Elle est d'ailleurs concaténée au prompt système
+                 dans OpenAiService.BuildInstructions, les deux forment une seule consigne. -->
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Personnalité de Nox" FontAttributes="Bold" />
+                <Picker x:Name="TonePicker" SelectedIndexChanged="OnToneChanged" />
+            </VerticalStackLayout>
+
+            <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource RuleLight}, Dark={StaticResource RuleDark}}" />
 
             <VerticalStackLayout Spacing="10">
                 <Label Text="Clés API" FontAttributes="Bold" />

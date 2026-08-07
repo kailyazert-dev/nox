@@ -11,46 +11,47 @@
          qu'une page (les réglages sont volontairement un overlay in-app, voir CLAUDE.md). -->
     <Grid Padding="20">
 
-        <!-- Grid en deux lignes plutôt qu'un ScrollView englobant tout : l'en-tête et le
-             bouton d'ajout restent visibles en permanence, et seule la liste défile.
-             Avec un ScrollView global, le bouton disparaîtrait dès qu'on descend. -->
-        <Grid x:Name="DocumentListPanel" RowDefinitions="Auto,*" RowSpacing="12">
-
-        <VerticalStackLayout Grid.Row="0" Spacing="6">
-            <Label Text="Base de connaissances" FontAttributes="Bold" />
-            <Label Text="Ajoute des fichiers .txt ou .md, ou rédige un document directement : Nox pourra les consulter pendant vos discussions. Touche un document pour lire son contenu."
-                   FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
-
-            <!-- Les deux façons de remplir la base, côte à côte plutôt qu'empilées : la
-                 liste occupe tout le reste de la popup, et chaque bouton pleine largeur
-                 lui prendrait une ligne de plus.
-                 FontSize 12 pour la même raison que la barre d'onglets de MainPage — à
-                 largeur naturelle, ces deux libellés déborderaient des 440 px. -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="ImportDocumentButton" Grid.Column="0"
-                        Text="Télécharger un document"
-                        FontSize="12" Padding="4,0"
-                        Clicked="OnImportDocumentClicked" />
-
-                <Button x:Name="ComposeDocumentButton" Grid.Column="1"
-                        Text="Rédiger un document"
-                        FontSize="12" Padding="4,0"
-                        Clicked="OnComposeDocumentClicked" />
-            </Grid>
-
-            <Label x:Name="DocumentCountLabel" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
-        </VerticalStackLayout>
+        <Grid x:Name="DocumentListPanel">
 
         <!-- CollectionView et non BindableLayout : elle gère son propre défilement et ne
              construit que les lignes visibles (virtualisation), ce qui reste fluide même
-             avec des centaines de documents. Row="*" lui donne la hauteur qu'il lui
-             manquerait dans un StackLayout.
+             avec des centaines de documents.
              SelectionMode="Single" et non un TapGestureRecognizer sur la ligne : c'est le
              mécanisme natif de la CollectionView, il ne se dispute pas le clic avec le
-             bouton de suppression, et il n'exige pas de fond opaque pour être cliquable. -->
-        <CollectionView x:Name="DocumentsView" Grid.Row="1"
+             bouton de suppression, et il n'exige pas de fond opaque pour être cliquable.
+             L'en-tête est DANS la liste (CollectionView.Header) et non une ligne fixe
+             au-dessus : tout l'écran défile alors d'un bloc. Envelopper la CollectionView
+             dans un ScrollView aurait été le réflexe naturel, mais c'est un piège — privée
+             de hauteur imposée, elle ne se mesure plus correctement. -->
+        <CollectionView x:Name="DocumentsView"
                         SelectionMode="Single"
                         SelectionChanged="OnDocumentSelected">
+
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="6" Padding="0,0,0,12">
+                    <Label Text="Base de connaissances" FontAttributes="Bold" />
+                    <Label Text="Ajoute des fichiers .txt ou .md, ou rédige un document directement : Nox pourra les consulter pendant vos discussions. Touche un document pour lire son contenu."
+                           FontSize="12" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+
+                    <!-- Les deux façons de remplir la base, côte à côte plutôt qu'empilées :
+                         chaque bouton pleine largeur prendrait une ligne de plus au détriment
+                         de la liste. FontSize 12 pour la même raison que la barre d'onglets de
+                         MainPage — à largeur naturelle, ces libellés déborderaient. -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="ImportDocumentButton" Grid.Column="0"
+                                Text="Télécharger un document"
+                                FontSize="12" Padding="4,0"
+                                Clicked="OnImportDocumentClicked" />
+
+                        <Button x:Name="ComposeDocumentButton" Grid.Column="1"
+                                Text="Rédiger un document"
+                                FontSize="12" Padding="4,0"
+                                Clicked="OnComposeDocumentClicked" />
+                    </Grid>
+
+                    <Label x:Name="DocumentCountLabel" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource MutedTextLight}, Dark={StaticResource MutedTextDark}}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
 
             <CollectionView.EmptyView>
                 <Label Text="Aucun document pour le moment."

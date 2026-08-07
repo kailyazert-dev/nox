@@ -3,8 +3,15 @@ using Nox.Services;
 
 namespace Nox.Views;
 
+/// <summary>
+/// Onglet « Application » : les réglages qui portent sur l'app elle-même — son apparence et ses
+/// données stockées. Le compte d'envoi d'e-mails, lui, est une information sur l'utilisateur et
+/// vit dans <see cref="UserSettingsView"/>.
+/// </summary>
 public partial class AppSettingsView : ContentView
 {
+    // Le Picker déclenche SelectedIndexChanged dès qu'on lui donne sa valeur initiale. Sans ce
+    // drapeau, ouvrir l'onglet réenregistrerait le thème et le réappliquerait pour rien.
     bool isInitializing = true;
 
     public AppSettingsView()
@@ -14,23 +21,7 @@ public partial class AppSettingsView : ContentView
         ThemePicker.ItemsSource = SettingsKeys.ThemeOptions;
         ThemePicker.SelectedItem = Preferences.Default.Get(SettingsKeys.AppThemeKey, SettingsKeys.DefaultThemeOption);
 
-        GmailAddressEntry.Text = Preferences.Default.Get(SettingsKeys.GmailAddress, string.Empty);
-
         isInitializing = false;
-    }
-
-    async void OnSaveGmailClicked(object? sender, EventArgs e)
-    {
-        var address = GmailAddressEntry.Text?.Trim() ?? string.Empty;
-        Preferences.Default.Set(SettingsKeys.GmailAddress, address);
-
-        if (!string.IsNullOrWhiteSpace(GmailAppPasswordEntry.Text))
-        {
-            await SecureStorage.Default.SetAsync(SettingsKeys.GmailAppPasswordSecureKey, GmailAppPasswordEntry.Text);
-            GmailAppPasswordEntry.Text = string.Empty;
-        }
-
-        await DialogService.AlertAsync("Enregistré", "Le compte Gmail a été mis à jour.");
     }
 
     void OnThemeChanged(object? sender, EventArgs e)
